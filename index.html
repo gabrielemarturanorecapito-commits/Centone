@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pesca di frasi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;1,300&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{
+  --carta:#E6E8E6;--inchiostro:#16181A;--grigio:#6E7472;--linea:#C6CAC7;--blu:#2C4A63;--scarto:#9A5B4C;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--carta);color:var(--inchiostro);
+  font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:13px;line-height:1.5;
+  padding:20px 18px 64px;max-width:720px;margin:0 auto;
+  padding-bottom:calc(64px + env(safe-area-inset-bottom));
+}
+header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--linea);padding-bottom:8px;margin-bottom:18px}
+h1{font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--grigio)}
+.conta{font-size:11px;color:var(--grigio);font-variant-numeric:tabular-nums}
+.pannello{border:1px solid var(--linea);padding:12px;margin-bottom:18px;background:rgba(255,255,255,.35)}
+input[type=file]{font:inherit;font-size:11px;width:100%}
+input[type=text],input[type=number],select,textarea{
+  font-family:inherit;font-size:16px;border:1px solid var(--linea);background:rgba(255,255,255,.6);
+  color:var(--inchiostro);padding:5px 7px;border-radius:0;width:100%;
+}
+input[type=number]{width:80px}
+details{border-top:1px solid var(--linea);margin-top:12px;padding-top:9px}
+summary{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--grigio);cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:'+ '}
+details[open] summary::before{content:'– '}
+.gruppo{margin-top:11px}
+.etichetta{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--grigio);margin-bottom:5px}
+.opzioni{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.opzioni label{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:11px;border:1px solid var(--linea);padding:4px 8px;color:var(--grigio)}
+.opzioni label:has(input:checked){border-color:var(--inchiostro);color:var(--inchiostro)}
+input[type=checkbox],input[type=radio]{accent-color:var(--blu);margin:0}
+.nota{font-size:10px;color:var(--grigio);margin-top:5px;line-height:1.5}
+.errore{font-size:10px;color:var(--scarto);margin-top:4px;min-height:0}
+.stato{font-size:11px;color:var(--grigio);margin-top:10px;min-height:16px}
+.serbatoi{font-size:10px;color:var(--grigio);margin-top:6px;line-height:1.7}
+.scena{min-height:170px;display:flex;flex-direction:column;justify-content:center;padding:8px 0 16px}
+#frase{font-family:'Spectral',Georgia,serif;font-weight:300;font-size:24px;line-height:1.34;letter-spacing:-.01em;margin:0}
+#frase.vuoto{font-size:15px;color:var(--grigio);font-style:italic}
+#fonte{font-size:10px;color:var(--grigio);margin-top:12px;letter-spacing:.06em}
+.comandi{display:flex;gap:8px;margin-bottom:26px}
+button{font:inherit;font-size:12px;letter-spacing:.04em;border:1px solid var(--inchiostro);background:transparent;color:var(--inchiostro);padding:11px 14px;cursor:pointer;border-radius:0;transition:background .12s,color .12s}
+button:disabled{opacity:.3;cursor:default}
+button:not(:disabled):active{background:var(--inchiostro);color:var(--carta)}
+button.link{border:none;padding:0;font-size:10px;letter-spacing:.06em;color:var(--grigio);text-decoration:underline}
+button.link:active{background:none;color:var(--inchiostro)}
+#pesca{flex:1;background:var(--inchiostro);color:var(--carta);font-weight:500}
+#tieni{border-color:var(--blu);color:var(--blu)}
+#salta{border-color:var(--scarto);color:var(--scarto)}
+button:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+.testo-titolo{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--grigio);border-top:1px solid var(--linea);padding-top:10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.barra{display:flex;gap:6px;align-items:center;margin-top:8px}
+.barra select{flex:1;min-width:0;width:auto}
+.barra button{padding:6px 9px;font-size:11px;white-space:nowrap}
+#titolo{margin-top:6px;font-family:'Spectral',Georgia,serif;font-size:18px;border:none;border-bottom:1px solid var(--linea);background:transparent;padding:4px 0}
+#composizione{font-family:'Spectral',Georgia,serif;font-weight:300;font-size:17px;line-height:1.62;margin-top:12px}
+#composizione p{margin:0 0 .9em;text-align:justify;hyphens:auto}
+#composizione span.mia{color:var(--blu)}
+#composizione .vuota{font-size:14px;color:var(--grigio);font-style:italic}
+.riga{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;border-bottom:1px solid var(--linea);padding:8px 0;font-size:15px;line-height:1.45}
+.riga .txt{flex:1 1 100%}
+.riga.mia .txt{color:var(--blu)}
+.riga .src{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--grigio);flex:1;min-width:0}
+.riga .ctrl{display:flex;gap:4px;margin-left:auto}
+.riga .ctrl button{padding:4px 9px;font-size:11px;font-family:'IBM Plex Mono',monospace}
+.riga.capo .txt{flex:1 1 auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--grigio);letter-spacing:.1em}
+.riga textarea{font-family:'Spectral',Georgia,serif;height:110px;resize:vertical}
+#avviso{font-size:11px;color:var(--scarto);min-height:16px;margin-top:8px}
+#cassetto{display:none;margin-top:8px;border:1px solid var(--linea);padding:8px;background:rgba(255,255,255,.5)}
+#campo{height:150px;font-size:12px;line-height:1.5;border:none;background:transparent;resize:vertical}
+.cassetto-comandi{display:flex;gap:8px;margin-top:6px}
+.cassetto-comandi button,.mio button{padding:7px 10px;font-size:11px}
+.mio{margin-top:18px;border-top:1px solid var(--linea);padding-top:10px}
+.mio textarea{height:70px;font-family:'Spectral',Georgia,serif;resize:vertical}
+.mio .cassetto-comandi{margin-top:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (min-width:600px){#frase{font-size:29px}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pesca di frasi</h1>
+  <div class="conta"><span id="nCand">0</span> in serbatoio · <span id="nTen">0</span> tenute</div>
+</header>
+
+<div class="pannello" id="opzioni">
+  <input type="file" id="file" multiple>
+  <div class="stato" style="margin-top:6px">I file si sommano a ogni scelta. <button id="scarica" class="link" style="color:var(--scarto)">svuota serbatoi</button></div>
+  <div class="stato" id="stato">Carica uno o più EPUB.</div>
+  <div class="serbatoi" id="serbatoi"></div>
+
+  <details>
+    <summary>Pesca</summary>
+    <div class="gruppo">
+      <div class="etichetta">Unità</div>
+      <div class="opzioni">
+        <label><input type="radio" name="unita" value="frase" checked> frase</label>
+        <label><input type="radio" name="unita" value="paragrafo"> paragrafo</label>
+      </div>
+      <div class="nota">Cambiare unità reimposta la lunghezza.</div>
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Lunghezza in parole</div>
+      <div class="opzioni">
+        <input type="number" id="min" min="1" value="4"> — <input type="number" id="max" min="1" value="30">
+      </div>
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Ordine tra i file</div>
+      <div class="opzioni">
+        <label><input type="radio" name="modo" value="turno" checked> turno secco</label>
+        <label><input type="radio" name="modo" value="caso"> a caso</label>
+      </div>
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Rumore</div>
+      <div class="opzioni">
+        <label><input type="checkbox" id="noDialogo" checked> escludi dialoghi</label>
+        <label><input type="checkbox" id="noNum" checked> escludi numeri</label>
+        <label><input type="checkbox" id="maiuscola" checked> solo inizio maiuscolo</label>
+      </div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Verbo</summary>
+    <div class="gruppo">
+      <div class="opzioni"><label><input type="checkbox" id="verbo"> vincolo verbale attivo</label></div>
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Persona</div>
+      <div class="opzioni">
+        <label><input type="radio" name="persona" value="prima"> prima</label>
+        <label><input type="radio" name="persona" value="terza"> terza</label>
+        <label><input type="radio" name="persona" value="qualsiasi" checked> qualsiasi</label>
+      </div>
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Tempi</div>
+      <div class="opzioni">
+        <label><input type="checkbox" id="t_pres" checked> presente</label>
+        <label><input type="checkbox" id="t_imp" checked> imperfetto</label>
+        <label><input type="checkbox" id="t_pros" checked> pass. prossimo</label>
+        <label><input type="checkbox" id="t_rem" checked> pass. remoto</label>
+        <label><input type="checkbox" id="t_fut"> futuro</label>
+        <label><input type="checkbox" id="t_cond"> condizionale</label>
+      </div>
+    </div>
+    <div class="gruppo">
+      <div class="opzioni">
+        <label><input type="checkbox" id="ambigui" checked> verbi ambigui</label>
+        <label><input type="checkbox" id="apprendi" checked> lessico appreso</label>
+      </div>
+      <div class="nota"><span id="lessicoInfo"></span> · <button id="azzeraLessico" class="link">azzera</button></div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Parole</summary>
+    <div class="gruppo">
+      <div class="etichetta">Deve contenere almeno una</div>
+      <input type="text" id="obblig" placeholder="mare, notte, madre*">
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Non deve contenere</div>
+      <input type="text" id="vietate" placeholder="dio, guerra">
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Espressione regolare</div>
+      <input type="text" id="regex" placeholder="^Non ">
+      <div class="errore" id="regexErr"></div>
+    </div>
+    <div class="nota">Virgola tra i termini. L'asterisco finale tronca: madre* prende madre e madrevite.</div>
+  </details>
+
+  <details>
+    <summary>Racconto</summary>
+    <div class="gruppo">
+      <div class="opzioni">
+        <label><input type="checkbox" id="catena"> pesca a catena</label>
+        <label><input type="checkbox" id="coerenza"> coerenza col testo</label>
+      </div>
+      <div class="nota">Catena: la frase pescata condivide una parola piena con l'ultima del testo.<br>Coerenza: persona e tempo bloccati su quelli prevalenti nel testo.</div>
+      <div class="nota" id="coerInfo"></div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Personaggi</summary>
+    <div class="gruppo">
+      <div class="etichetta">Nomi di arrivo</div>
+      <input type="text" id="nomi" placeholder="Anna, Ettore">
+      <div class="nota">Ogni nome proprio pescato prende il primo nome libero della lista, a giro. Un solo nome: tutti i personaggi convergono.</div>
+    </div>
+    <div class="gruppo">
+      <div class="etichetta">Da non toccare</div>
+      <input type="text" id="proteggi" placeholder="Roma, Dio">
+    </div>
+    <div class="nota"><span id="mappaInfo"></span> <button id="azzeraMappa" class="link">azzera abbinamenti</button></div>
+  </details>
+
+  <details>
+    <summary>Preset</summary>
+    <div class="gruppo barra">
+      <select id="presetSel"></select>
+      <button id="presetElimina">elimina</button>
+    </div>
+    <div class="gruppo barra">
+      <input type="text" id="presetNome" placeholder="nome del preset">
+      <button id="presetSalva">salva</button>
+    </div>
+  </details>
+</div>
+
+<div class="scena">
+  <p id="frase" class="vuoto">Il serbatoio è vuoto.</p>
+  <div id="fonte"></div>
+</div>
+
+<div class="comandi">
+  <button id="pesca" disabled>Pesca</button>
+  <button id="tieni" disabled>Tieni</button>
+  <button id="salta" disabled>Scarta</button>
+</div>
+
+<div class="testo-titolo">
+  <span>Il testo</span>
+  <span><button id="vista" class="link">montaggio</button> · <button id="esporta" class="link">esporta</button> · <button id="svuota" class="link">svuota</button></span>
+</div>
+<div class="barra">
+  <select id="testoSel"></select>
+  <button id="nuovo">nuovo</button>
+  <button id="elimina">elimina</button>
+</div>
+<input type="text" id="titolo" placeholder="Titolo">
+
+<div id="avviso"></div>
+<div id="cassetto">
+  <textarea id="campo" readonly></textarea>
+  <div class="cassetto-comandi">
+    <button id="copia">copia tutto</button>
+    <button id="chiudi">chiudi</button>
+  </div>
+</div>
+
+<div id="composizione"></div>
+
+<div class="mio">
+  <div class="etichetta">Frase tua</div>
+  <textarea id="campoMio" placeholder="Un raccordo dove la pesca non arriva"></textarea>
+  <div class="cassetto-comandi">
+    <button id="aggiungi">aggiungi</button>
+    <button id="acapo">¶ a capo</button>
+  </div>
+</div>
+
+<script>
+/* ================= persistenza ================= */
+const Store={
+  leggi(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},
+  scrivi(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=s=>new Set(s.trim().split(/\s+/));
+const avviso=t=>{$('avviso').textContent=t};
+
+/* ================= lessici ================= */
+const PRES=L(`sono ho sto do so vado vengo faccio dico esco posso voglio devo tengo ottengo mantengo
+appartengo rimango scelgo colgo tolgo salgo spengo pongo propongo suppongo traggo riesco conosco cresco nasco
+muoio piaccio taccio siedo cado vedo chiedo prendo rendo scendo spendo perdo rispondo nascondo vivo scrivo
+descrivo ricevo muovo bevo leggo corro offro soffro apro copro scopro dormo avverto vinco dipendo distinguo
+insisto resisto esisto assisto capisco finisco preferisco costruisco stupisco tradisco obbedisco subisco
+penso credo spero aspetto guardo ascolto cammino arrivo entro cerco trovo chiamo aiuto mangio compro lascio
+dimentico immagino considero provo cambio continuo comincio smetto aggiungo ammetto prometto permetto metto
+uccido colpisco ferisco aggredisco mento rubo fuggo scappo minaccio odio disprezzo temo tremo sanguino piango
+soffoco stringo spingo afferro trascino spezzo distruggo brucio spio inseguo cedo confesso nego giuro prego
+imploro ricomincio respiro ingoio sudo gelo attendo osservo sorrido rido invecchio`);
+const AMBIGUI=L(`ricordo sogno lavoro gioco canto porto conto parto servo passo resto salto amo peso
+segno torno saluto viaggio disegno pranzo riposo grido urlo sparo perdono dubito volo firmo
+scopo volto ritorno destino fondo motivo scavo lavo covo salvo tratto verso vuoto punto specchio campo principio numero quadro muro titolo`);
+const NOMI_O=L(`modo tempo mondo uomo anno giorno corpo luogo momento fatto caso posto capo
+occhio braccio libro cielo mare fuoco vento sangue nome vetro legno letto tavolo bicchiere
+silenzio rumore odore viso collo petto piede dito sguardo pensiero desiderio padre figlio popolo secolo seguito termine gruppo centro freddo caldo buio
+lato bordo passaggio percorso spazio periodo esempio effetto oggetto soggetto capitolo foglio quaderno inchiostro primo ultimo altro stesso solo
+questo quello proprio vero certo intero pieno lungo largo alto basso nuovo vecchio giovane
+nessuno ognuno qualcuno ciascuno tutto troppo poco molto tanto quanto piuttosto soltanto`);
+const IMP1=L('ero avevo ponevo traevo dicevo facevo bevevo');
+const NON_IMP=L(`schiavo bravo cavo scavo ottavo lavo covo nuovo medioevo motivo obiettivo attivo
+cattivo vivo primitivo positivo negativo festivo nativo passivo massivo pensativo divo rivo estivo
+salvo calvo servo nervo corvo arrivo scrivo descrivo ricevo derivo privo schivo`);
+const REM1=L(`fui ebbi feci dissi vidi venni seppi volli tenni presi misi scrissi lessi chiesi
+risposi corsi scelsi rimasi giunsi nacqui bevvi caddi conobbi piansi ruppi spinsi strinsi vinsi persi
+mossi dovetti potei stetti diedi detti scesi chiusi aprii apersi morii tacqui piacqui nascosi resi
+spensi giacqui crebbi accorsi trassi posi volsi vissi credetti ricevetti vendetti potetti`);
+const NON_REM=L(`mai ormai assai omai guai lei dei nei sei rei giammai oramai sarai avrai farai andrai potrai
+vorrai dovrai saprai vedrai verrai terrai dirai darai starai berrai rimarrai vivrai cadrai`);
+const PRES3=L(`è ha sta fa dà va sa può vuole deve viene dice esce tiene ottiene rimane sceglie coglie toglie
+sale spegne pone propone trae riesce conosce cresce nasce muore piace tace siede cade vede chiede prende rende
+scende perde risponde nasconde vive scrive riceve muove beve legge corre offre apre dorme pensa crede spera
+aspetta guarda ascolta cammina arriva entra cerca trova chiama mangia lascia dimentica immagina prova cambia
+continua comincia smette mette parla sembra torna capisce finisce preferisce sorride ride piange respira teme odia ama`);
+const STOP3=L(`una come anche ancora sempre dove mentre questa quella nessuna alcuna tale quale ogni sopra sotto
+dentro fuori prima dopo fra tra che già ora poche molte tante tutte altre mie tue sue`);
+const NON_IMP3=L(`cava lava nava bava fava clava schiava brava ottava saliva riva diva oliva viva evviva leva gleba`);
+const REM3=L(`fu ebbe fece disse vide venne seppe volle tenne prese mise scrisse lesse chiese rispose corse
+scelse rimase giunse nacque cadde conobbe pianse ruppe spinse strinse vinse perse mosse dovette stette diede
+scese chiuse tacque piacque nascose rese spense crebbe trasse pose volse visse apparve parve accese uccise sorrise rise`);
+const NON_REM3=L(`però perciò così costì lunedì martedì mercoledì giovedì venerdì falò oblò comò rococò colibrì`);
+const PART_SING=/(ato|ata|ito|ita|uto|uta)$/;
+const PART_PL=/(ati|ate|iti|ite|uti|ute)$/;
+const PART_IRR=L(`fatto fatta detto detta visto vista preso presa messo messa scritto scritta letto letta chiesto chiesta
+risposto aperto aperta chiuso chiusa perso persa vinto vinta rotto rotta scelto scelta tolto tolta mosso mossa
+spento acceso accesa offerto sofferto morto morta vissuto rimasto rimasta giunto giunta sceso scesa nato nata
+stato stata posto posta tratto tratta corso corsa ucciso uccisa sorriso riso pianto stretto stretta spinto spinta
+dipinto deciso decisa diviso divisa nascosto nascosta reso resa speso spesa colto colta`);
+const STOPC=L(`questo questa questi queste quello quella quelli quelle quando perché poiché mentre sempre ancora allora
+anche come dove però quasi tutto tutta tutti tutte molto molta molti molte poco nella nelle nello negli della delle
+dello degli dalla dalle dallo dagli sulla sulle sullo sugli alla alle allo agli dopo prima senza sopra sotto dentro
+fuori verso oltre ogni nessuno niente nulla qualcosa qualche altro altra altri altre stesso stessa essere avere sono
+stato stata erano aveva avevo fare fatto cosa cose loro nostro nostra vostro vostra suoi suo sua miei mie tuoi tuo tua
+così quanto tanto troppo solo soltanto appena forse invece dunque quindi infatti cioè anzi oppure ovvero però
+anch quel quei degl dell nell sull dall`);
+const NON_NOMI=L('dio gesù cristo madonna');
+
+/* ================= parole ================= */
+const ELISI={"m'":'mi',"t'":'ti',"s'":'si',"c'":'ci',"v'":'vi',"l'":'la',"n'":'ne',"un'":'una',"d'":'di'};
+function parole(f){
+  return f.toLowerCase().replace(/’/g,"'").replace(/'/g,"' ")
+    .replace(/[«»“”"‘()\[\];:,—–\-]/g,' ')
+    .split(/\s+/).map(w=>w.replace(/[.!?…]+$/,'').replace(/^'+/,''))
+    .filter(Boolean).map(w=>ELISI[w]||w.replace(/'$/,''));
+}
+
+/* ================= riconoscimento verbale ================= */
+const TEMPI=['pres','imp','pros','rem','fut','cond'];
+const NOME_TEMPO={pres:'presente',imp:'imperfetto',pros:'passato prossimo',rem:'passato remoto',fut:'futuro',cond:'condizionale'};
+const TUTTI_TEMPI=Object.fromEntries(TEMPI.map(t=>[t,true]));
+const CUE1=L('mi me non io ti te ci ce vi ve ne');
+const CUE3=L('lui lei egli ella esso essa non si gli ci vi ne');
+const CLIT=L('lo la li le gli ne');
+const cue=(S,par,i)=>{const a=par[i-1]||'',b=par[i-2]||'';return S.has(a)||(CLIT.has(a)&&S.has(b))};
+const partOk=(w,pl)=>!!w&&(PART_IRR.has(w)||(w.length>=4&&(PART_SING.test(w)||(pl&&PART_PL.test(w)))));
+const seguePart=(par,i,pl)=>partOk(par[i+1],pl)||partOk(par[i+2],pl);
+
+function prima(par,i,T,o){
+  const w=par[i];
+  if((w==='ho'&&seguePart(par,i,true))||(w==='sono'&&seguePart(par,i,false))) return T.pros?{t:'pros'}:null;
+  if(T.pres){
+    if(PRES.has(w)||(o.apprendi&&lessico.has(w))) return {t:'pres'};
+    if(AMBIGUI.has(w)){ if(o.ambigui&&cue(CUE1,par,i)) return {t:'pres'}; }
+    else if(w.length>=5&&w.endsWith('o')&&!NOMI_O.has(w)&&!/(avo|evo|ivo)$/.test(w)&&cue(CUE1,par,i)) return {t:'pres',ind:w};
+  }
+  if(T.imp){
+    if(IMP1.has(w)) return {t:'imp'};
+    if(w.length>=5&&/(avo|evo|ivo)$/.test(w)&&!NON_IMP.has(w)&&!PRES.has(w)) return {t:'imp'};
+  }
+  if(T.rem){
+    if(REM1.has(w)) return {t:'rem'};
+    if(w.length>=5&&/(ai|ii)$/.test(w)&&!NON_REM.has(w)) return {t:'rem'};
+  }
+  if(T.fut&&w.length>=4&&/rò$/.test(w)&&w!=='però') return {t:'fut'};
+  if(T.cond&&w.length>=5&&/rei$/.test(w)&&w!=='ebrei') return {t:'cond'};
+  return null;
+}
+function terza(par,i,T){
+  const w=par[i];
+  if((w==='ha'&&seguePart(par,i,true))||(w==='è'&&seguePart(par,i,false))) return T.pros?{t:'pros'}:null;
+  if(T.pres){
+    if(PRES3.has(w)) return {t:'pres'};
+    if(w.length>=3&&/[ae]$/.test(w)&&!/(ava|eva|iva|ebbe)$/.test(w)&&!STOP3.has(w)&&cue(CUE3,par,i)) return {t:'pres'};
+  }
+  if(T.imp){
+    if(w==='era') return {t:'imp'};
+    if(w.length>=4&&/(ava|eva|iva)$/.test(w)&&!NON_IMP3.has(w)&&!/(ativa|itiva|ttiva|ssiva|nsiva|usiva|utiva)$/.test(w)) return {t:'imp'};
+  }
+  if(T.rem){
+    if(REM3.has(w)) return {t:'rem'};
+    if(w.length>=4&&/[òì]$/.test(w)&&!NON_REM3.has(w)) return {t:'rem'};
+  }
+  if(T.fut&&w.length>=4&&/rà$/.test(w)) return {t:'fut'};
+  if(T.cond&&/rebbe$/.test(w)) return {t:'cond'};
+  return null;
+}
+function analizza(f,o){
+  const par=parole(f), p1=o.persone.includes('prima'), p3=o.persone.includes('terza');
+  for(let i=0;i<par.length;i++){
+    if(p1){const r=prima(par,i,o.tempi,o);if(r)return{p:'prima',t:r.t,ind:r.ind}}
+    if(p3){const r=terza(par,i,o.tempi);if(r)return{p:'terza',t:r.t}}
+  }
+  return null;
+}
+const classifica=f=>{const r=analizza(f,{persone:['prima','terza'],tempi:TUTTI_TEMPI,ambigui:true,apprendi:true});return r?{p:r.p,t:r.t}:null};
+
+/* ================= stato ================= */
+let grezze={},ordine=[],serbatoi={},giro=0,corrente=null,usate=new Set();
+let maiu=new Map(),minu=new Set(),nomiNoti=new Set();
+let lessico=new Set(Store.leggi('lessico',[]));
+let presets=Store.leggi('preset',{});
+let testi=Store.leggi('testi',null), attivo=Store.leggi('attivo',0);
+function salvaTesti(){Store.scrivi('testi',testi);Store.scrivi('attivo',attivo)}
+if(!Array.isArray(testi)||!testi.length){
+  const vecchio=Store.leggi('autoritratto',[]);
+  testi=[{titolo:vecchio.length?'Autoritratto':'Senza titolo',items:vecchio.map(t=>({k:'f',f:t.f,o:t.f,fonte:t.fonte})),mappa:{}}];
+  attivo=0;salvaTesti();
+}
+if(!testi[attivo])attivo=0;
+testi.forEach(t=>{t.items=t.items||[];t.mappa=t.mappa||{}});
+const T=()=>testi[attivo];
+
+/* ================= opzioni ================= */
+const DEF={modo:'turno',unita:'frase',min:4,max:30,noDialogo:true,noNum:true,maiuscola:true,
+  verbo:false,persona:'qualsiasi',tempi:{pres:true,imp:true,pros:true,rem:true,fut:false,cond:false},
+  ambigui:true,apprendi:true,obblig:'',vietate:'',regex:'',catena:false,coerenza:false,nomi:'',proteggi:''};
+const CHECK=['noDialogo','noNum','maiuscola','verbo','ambigui','apprendi','catena','coerenza'];
+const TESTO=['obblig','vietate','regex','nomi','proteggi'];
+const radio=n=>(document.querySelector(`input[name=${n}]:checked`)||{}).value;
+function leggiOpzioni(){
+  const o={modo:radio('modo'),unita:radio('unita'),persona:radio('persona'),
+    min:Math.max(1,+$('min').value||1),max:Math.max(1,+$('max').value||9999),tempi:{}};
+  CHECK.forEach(k=>o[k]=$(k).checked);
+  TESTO.forEach(k=>o[k]=$(k).value);
+  TEMPI.forEach(t=>o.tempi[t]=$('t_'+t).checked);
+  return o;
+}
+function applicaOpzioni(o){
+  o={...DEF,...o,tempi:{...DEF.tempi,...((o&&o.tempi)||{})}};
+  ['modo','unita','persona'].forEach(n=>{const el=document.querySelector(`input[name=${n}][value="${o[n]}"]`);if(el)el.checked=true});
+  $('min').value=o.min;$('max').value=o.max;
+  CHECK.forEach(k=>$(k).checked=!!o[k]);
+  TESTO.forEach(k=>$(k).value=o[k]||'');
+  TEMPI.forEach(t=>$('t_'+t).checked=!!o.tempi[t]);
+}
+const salvaOpzioni=()=>Store.scrivi('opzioni',leggiOpzioni());
+
+function dominante(){
+  const cont={};let best=null,bc=0;
+  T().items.forEach(it=>{
+    if(it.k==='p')return;
+    if(it.es===undefined)it.es=classifica(it.f);
+    if(!it.es)return;
+    const k=it.es.p+'|'+it.es.t;cont[k]=(cont[k]||0)+1;
+    if(cont[k]>=bc){bc=cont[k];best=it.es}
+  });
+  return best;
+}
+function effettive(o){
+  const e={...o,persone:o.persona==='qualsiasi'?['prima','terza']:[o.persona],tempi:{...o.tempi}};
+  const dom=o.coerenza?dominante():null;
+  if(dom){e.verbo=true;e.persone=[dom.p];e.tempi={};TEMPI.forEach(t=>e.tempi[t]=t===dom.t)}
+  return e;
+}
+const termini=s=>s.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+function reTermini(lista){
+  if(!lista.length)return null;
+  const alt=lista.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\*$/,'[a-zà-ÿ]*')).join('|');
+  return new RegExp('(^|[^a-zà-ÿ])('+alt+')(?=$|[^a-zà-ÿ])','i');
+}
+
+/* ================= filtro ================= */
+function contesto(){
+  const o=leggiOpzioni(),e=effettive(o);let reUser=null;
+  $('regexErr').textContent='';
+  if(o.regex.trim()){try{reUser=new RegExp(o.regex,'i')}catch(err){$('regexErr').textContent='Espressione non valida: ignorata.'}}
+  return{o,e,reOb:reTermini(termini(o.obblig)),reVi:reTermini(termini(o.vietate)),reUser};
+}
+function accettabile(f,c){
+  const e=c.e,n=f.split(/\s+/).length;
+  if(n<e.min||n>e.max)return false;
+  if(e.noNum&&/\d{2,}/.test(f))return false;
+  if(e.noDialogo&&(/[«»“”"]/.test(f)||/^\s*[—–-]/.test(f)))return false;
+  if(e.maiuscola&&!/^[«"“‘']?\s*[A-ZÀ-ÖØ-Þ]/.test(f))return false;
+  if(c.reOb&&!c.reOb.test(f))return false;
+  if(c.reVi&&c.reVi.test(f))return false;
+  if(c.reUser&&!c.reUser.test(f))return false;
+  if(e.verbo&&!analizza(f,e))return false;
+  return true;
+}
+const totale=()=>ordine.reduce((s,n)=>s+(serbatoi[n]?serbatoi[n].length:0),0);
+function aggiornaConta(){
+  const tot=totale();
+  $('nCand').textContent=tot;
+  $('pesca').disabled=tot===0;
+  $('serbatoi').innerHTML=ordine.map((n,i)=>`${i+1}. ${esc(n)} — ${serbatoi[n]?serbatoi[n].length:0}`).join('<br>');
+}
+function rifiltra(){
+  const c=contesto();
+  const nelTesto=new Set(T().items.map(it=>it.o||it.f));
+  const chiave=c.o.unita==='paragrafo'?'paragrafi':'frasi';
+  serbatoi={};
+  ordine.forEach(n=>{serbatoi[n]=grezze[n][chiave].filter(f=>!usate.has(f)&&!nelTesto.has(f)&&accettabile(f,c))});
+  aggiornaConta();
+  const dom=c.o.coerenza?dominante():null;
+  $('coerInfo').textContent=c.o.coerenza?(dom?`Bloccato su: ${dom.p} persona · ${NOME_TEMPO[dom.t]}.`:'Si blocca alla prima frase classificabile del testo.'):'';
+  $('lessicoInfo').textContent=`${lessico.size} parole apprese`;
+  if(ordine.length&&!totale())$('stato').textContent='Nessuna frase supera i filtri. Allarga i vincoli.';
+}
+
+/* ================= estrazione ================= */
+const ABBR=/\b(sig|dott|prof|ecc|cfr|op|cit|pag|vol|ing|avv|on|sec|a\.C|d\.C)\.$/i;
+function inFrasi(t){
+  const pezzi=t.split(/(?<=[.!?…])\s+(?=[«"“'A-ZÀÈÉÌÒÙ])/);
+  const out=[];let buf='';
+  for(const p of pezzi){buf=buf?buf+' '+p:p;if(!ABBR.test(buf.trim())){out.push(buf.trim());buf=''}}
+  if(buf)out.push(buf.trim());
+  return out;
+}
+function censisci(t){
+  let inizio=true;
+  for(const raw of t.split(/\s+/)){
+    const w=raw.replace(/^[«"“‘'(—–-]+/,'').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]+$/,'');
+    if(/^[A-ZÀ-ÖØ-Þ][a-zß-öø-ÿ]+$/.test(w)){if(!inizio)maiu.set(w,(maiu.get(w)||0)+1)}
+    else if(/^[a-zß-öø-ÿ]+$/.test(w))minu.add(w);
+    inizio=/[.!?…:]["»”’)]*$/.test(raw)||/^[«"“—–-]+$/.test(raw);
+  }
+}
+function calcolaNomi(){
+  nomiNoti=new Set();
+  maiu.forEach((n,w)=>{if(n>=2&&!minu.has(w.toLowerCase()))nomiNoti.add(w)});
+}
+async function leggiEpub(file){
+  const zip=await JSZip.loadAsync(file);
+  const nomi=Object.keys(zip.files).filter(n=>/\.(x?html|htm)$/i.test(n)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const frasi=[],paragrafi=[];
+  for(const n of nomi){
+    const html=await zip.files[n].async('string');
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    doc.querySelectorAll('p').forEach(p=>{
+      const t=p.textContent.replace(/\s+/g,' ').trim();
+      if(t.length>30){paragrafi.push(t);frasi.push(...inFrasi(t));censisci(t)}
+    });
+  }
+  return{frasi,paragrafi};
+}
+
+/* ================= personaggi ================= */
+function unifica(f,commit){
+  const nomi=$('nomi').value.split(',').map(x=>x.trim()).filter(Boolean);
+  if(!nomi.length)return f;
+  const prot=new Set(termini($('proteggi').value));
+  const mappa=commit?T().mappa:{...T().mappa};
+  return f.replace(/(^|[^A-Za-zÀ-ÖØ-öø-ÿ])([A-ZÀ-ÖØ-Þ][a-zß-öø-ÿ]+)/g,(m,pre,w,off,str)=>{
+    const lw=w.toLowerCase();
+    if(prot.has(lw)||NON_NOMI.has(lw))return m;
+    const avanti=str.slice(0,off+pre.length).replace(/\s+$/,'');
+    const inizio=!avanti||/[.!?…«"“‘(—–:]$/.test(avanti);
+    const noto=nomiNoti.has(w)||Object.prototype.hasOwnProperty.call(mappa,w);
+    if(!noto&&(inizio||minu.has(lw)))return m;
+    if(!Object.prototype.hasOwnProperty.call(mappa,w))mappa[w]=nomi[Object.keys(mappa).length%nomi.length];
+    return pre+mappa[w];
+  });
+}
+function infoMappa(){
+  const m=T().mappa,k=Object.keys(m);
+  $('mappaInfo').textContent=k.length?k.map(x=>x+' → '+m[x]).join(', ')+' ·':'Nessun abbinamento.';
+}
+
+/* ================= catena ================= */
+const radice=w=>w.length<=5?w.slice(0,-1):w.slice(0,-2);
+const radici=f=>new Set(parole(f).filter(w=>w.length>=4&&!STOPC.has(w)).map(radice));
+function ancora(){
+  const it=[...T().items].reverse().find(x=>x.k!=='p');
+  return it?radici(it.f):null;
+}
+
+/* ================= pesca ================= */
+function scegli(filtro,modo){
+  const disp=ordine.map((n,k)=>({n,k,idx:(serbatoi[n]||[]).map((f,i)=>(!filtro||filtro(f))?i:-1).filter(i=>i>=0)})).filter(x=>x.idx.length);
+  if(!disp.length)return null;
+  let s=null;
+  if(modo==='caso'){
+    let r=Math.random()*disp.reduce((a,x)=>a+x.idx.length,0);
+    s=disp.find(x=>(r-=x.idx.length)<0)||disp[disp.length-1];
+  }else{
+    for(let j=0;j<ordine.length&&!s;j++){const k=(giro+j)%ordine.length;s=disp.find(x=>x.k===k)||null}
+    giro=s.k+1;
+  }
+  return{nome:s.n,idx:s.idx[Math.floor(Math.random()*s.idx.length)]};
+}
+function pesca(){
+  if(!ordine.length)return;
+  const o=leggiOpzioni();
+  const anc=o.catena?ancora():null;
+  let sel=null,spezzata=false;
+  if(anc&&anc.size){
+    sel=scegli(f=>{for(const r of radici(f))if(anc.has(r))return true;return false},o.modo);
+    if(!sel)spezzata=true;
+  }
+  if(!sel)sel=scegli(null,o.modo);
+  if(!sel){$('pesca').disabled=true;return}
+  const orig=serbatoi[sel.nome].splice(sel.idx,1)[0];
+  usate.add(orig);
+  corrente={k:'f',o:orig,f:unifica(orig,false),fonte:sel.nome};
+  $('frase').textContent=corrente.f;
+  $('frase').classList.remove('vuoto');
+  $('fonte').textContent=`< ${sel.nome} · ${ordine.indexOf(sel.nome)+1}/${ordine.length}`+(spezzata?' · catena spezzata':'');
+  aggiornaConta();
+  $('tieni').disabled=false;$('salta').disabled=false;
+}
+$('pesca').addEventListener('click',pesca);
+
+$('tieni').addEventListener('click',()=>{
+  if(!corrente)return;
+  const o=leggiOpzioni();
+  corrente.f=unifica(corrente.o,true);
+  if(o.apprendi){
+    const r=analizza(corrente.o,{...o,persone:['prima'],tempi:TUTTI_TEMPI});
+    if(r&&r.ind){lessico.add(r.ind);Store.scrivi('lessico',[...lessico])}
+  }
+  corrente.es=classifica(corrente.f);
+  T().items.push(corrente);salvaTesti();
+  corrente=null;
+  $('tieni').disabled=true;$('salta').disabled=true;
+  disegna();infoMappa();
+  if(o.coerenza)rifiltra();
+});
+$('salta').addEventListener('click',()=>{
+  corrente=null;
+  $('tieni').disabled=true;$('salta').disabled=true;
+  if(!$('pesca').disabled)pesca();
+});
+
+/* ================= caricamento ================= */
+$('file').addEventListener('change',async e=>{
+  const files=[...e.target.files];e.target.value='';
+  if(!files.length)return;
+  $('stato').textContent='Lettura…';
+  const errori=[];
+  for(const f of files){
+    const titolo=f.name.replace(/\.epub$/i,'');
+    if(grezze[titolo])continue;
+    try{
+      const r=await leggiEpub(f);
+      if(!r.frasi.length){errori.push(titolo+' (nessun paragrafo)');continue}
+      grezze[titolo]=r;ordine.push(titolo);
+    }catch(err){errori.push(titolo+' (non è un EPUB valido)')}
+  }
+  calcolaNomi();rifiltra();
+  const tot=ordine.reduce((s,n)=>s+grezze[n].frasi.length,0);
+  $('stato').textContent=`${ordine.length} file · ${tot} frasi lette`+(errori.length?' — scartati: '+errori.join(', '):'');
+});
+$('scarica').addEventListener('click',()=>{
+  grezze={};ordine=[];giro=0;serbatoi={};usate=new Set();maiu=new Map();minu=new Set();nomiNoti=new Set();
+  aggiornaConta();
+  $('stato').textContent='Serbatoi svuotati. Carica gli EPUB.';
+});
+
+/* ================= pannello ================= */
+$('opzioni').addEventListener('change',e=>{
+  const id=e.target.id;
+  if(['presetSel','presetNome','file'].includes(id))return;
+  if(e.target.name==='unita'){
+    const par=e.target.value==='paragrafo';
+    $('min').value=par?20:4;$('max').value=par?250:30;
+  }
+  salvaOpzioni();
+  if(id==='nomi'||id==='proteggi')return;
+  rifiltra();
+});
+$('azzeraLessico').addEventListener('click',()=>{
+  lessico=new Set();Store.scrivi('lessico',[]);rifiltra();avviso('Lessico appreso azzerato.');
+});
+$('azzeraMappa').addEventListener('click',()=>{
+  T().mappa={};salvaTesti();infoMappa();avviso('Abbinamenti azzerati per questo testo.');
+});
+
+/* preset */
+function disegnaPreset(sel){
+  $('presetSel').innerHTML='<option value="">— preset —</option>'+Object.keys(presets).map(n=>`<option value="${esc(n)}"${n===sel?' selected':''}>${esc(n)}</option>`).join('');
+}
+$('presetSalva').addEventListener('click',()=>{
+  const n=$('presetNome').value.trim();
+  if(!n){avviso('Dai un nome al preset.');return}
+  presets[n]=leggiOpzioni();Store.scrivi('preset',presets);
+  disegnaPreset(n);$('presetNome').value='';avviso('Preset salvato.');
+});
+$('presetSel').addEventListener('change',()=>{
+  const n=$('presetSel').value;if(!n||!presets[n])return;
+  applicaOpzioni(presets[n]);salvaOpzioni();rifiltra();
+});
+$('presetElimina').addEventListener('click',()=>{
+  const n=$('presetSel').value;if(!n)return;
+  delete presets[n];Store.scrivi('preset',presets);disegnaPreset();avviso('Preset eliminato.');
+});
+
+/* ================= composizione ================= */
+let vista='lettura',modIdx=null,daTogliere=null,timerTog=null;
+function ctrl(full){
+  return `<span class="ctrl"><button data-a="su">↑</button><button data-a="giu">↓</button>${full?'<button data-a="mod">✎</button><button data-a="capo">¶</button>':''}<button data-a="via">✕</button></span>`;
+}
+function disegnaSel(){
+  $('testoSel').innerHTML=testi.map((t,i)=>`<option value="${i}"${i===attivo?' selected':''}>${esc(t.titolo||'Senza titolo')}</option>`).join('');
+}
+function disegna(){
+  const it=T().items;
+  $('nTen').textContent=it.filter(x=>x.k!=='p').length;
+  $('vista').textContent=vista==='lettura'?'montaggio':'lettura';
+  if(!it.length){$('composizione').innerHTML='<p class="vuota">Il testo è vuoto.</p>';return}
+  if(vista==='lettura'){
+    const par=[[]];
+    it.forEach(x=>{if(x.k==='p')par.push([]);else par[par.length-1].push(x)});
+    $('composizione').innerHTML=par.filter(p=>p.length).map(p=>'<p>'+p.map(x=>
+      `<span${x.k==='a'?' class="mia"':''} title="${esc(x.k==='a'?'tua':x.fonte)}">${esc(x.f)}</span>`).join(' ')+'</p>').join('');
+  }else{
+    $('composizione').innerHTML=it.map((x,i)=>{
+      if(x.k==='p')return `<div class="riga capo" data-i="${i}"><span class="txt">¶ a capo</span>${ctrl(false)}</div>`;
+      if(i===modIdx)return `<div class="riga" data-i="${i}"><textarea id="modCampo">${esc(x.f)}</textarea><span class="ctrl"><button data-a="ok">salva</button><button data-a="no">annulla</button></span></div>`;
+      return `<div class="riga${x.k==='a'?' mia':''}" data-i="${i}"><span class="txt">${esc(x.f)}</span><span class="src">${esc(x.k==='a'?'tua':x.fonte)}</span>${ctrl(true)}</div>`;
+    }).join('');
+  }
+}
+$('composizione').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const r=b.closest('.riga');if(!r)return;
+  const i=+r.dataset.i,it=T().items,a=b.dataset.a;
+  if(a!=='via'){daTogliere=null;clearTimeout(timerTog)}
+  if(a==='su'&&i>0){[it[i-1],it[i]]=[it[i],it[i-1]]}
+  else if(a==='giu'&&i<it.length-1){[it[i+1],it[i]]=[it[i],it[i+1]]}
+  else if(a==='capo'){if(!it[i+1]||it[i+1].k!=='p')it.splice(i+1,0,{k:'p'})}
+  else if(a==='mod'){modIdx=i;disegna();const c=$('modCampo');if(c)c.focus();return}
+  else if(a==='ok'){
+    const v=$('modCampo').value.replace(/\s+/g,' ').trim();
+    if(v){it[i].f=v;it[i].es=classifica(v)}
+    modIdx=null;
+  }
+  else if(a==='no'){modIdx=null;disegna();return}
+  else if(a==='via'){
+    if(daTogliere===i){clearTimeout(timerTog);daTogliere=null;it.splice(i,1);avviso('Tolta.')}
+    else{
+      daTogliere=i;b.textContent='?';avviso('Tocca di nuovo per togliere.');
+      clearTimeout(timerTog);timerTog=setTimeout(()=>{daTogliere=null;disegna();avviso('')},4000);
+      return;
+    }
+  }
+  else return;
+  salvaTesti();disegna();
+  if(leggiOpzioni().coerenza)rifiltra();
+});
+$('vista').addEventListener('click',()=>{vista=vista==='lettura'?'montaggio':'lettura';modIdx=null;disegna()});
+
+$('aggiungi').addEventListener('click',()=>{
+  const v=$('campoMio').value.replace(/\s+/g,' ').trim();
+  if(!v)return;
+  T().items.push({k:'a',f:v,o:v,fonte:'',es:classifica(v)});
+  $('campoMio').value='';salvaTesti();disegna();
+  if(leggiOpzioni().coerenza)rifiltra();
+});
+$('acapo').addEventListener('click',()=>{
+  const it=T().items;
+  if(!it.length||it[it.length-1].k==='p')return;
+  it.push({k:'p'});salvaTesti();disegna();
+});
+
+/* testi */
+function cambiaTesto(i){
+  attivo=i;salvaTesti();modIdx=null;
+  $('titolo').value=T().titolo||'';
+  disegnaSel();disegna();infoMappa();rifiltra();
+}
+$('testoSel').addEventListener('change',()=>cambiaTesto(+$('testoSel').value));
+$('nuovo').addEventListener('click',()=>{
+  testi.push({titolo:'Senza titolo '+(testi.length+1),items:[],mappa:{}});
+  cambiaTesto(testi.length-1);
+});
+$('titolo').addEventListener('input',()=>{
+  T().titolo=$('titolo').value;salvaTesti();
+  const op=$('testoSel').options[attivo];if(op)op.textContent=T().titolo||'Senza titolo';
+});
+let confElimina=false,timerEl=null;
+$('elimina').addEventListener('click',()=>{
+  if(!confElimina){
+    confElimina=true;$('elimina').textContent='confermi?';
+    clearTimeout(timerEl);timerEl=setTimeout(()=>{confElimina=false;$('elimina').textContent='elimina'},4000);
+    return;
+  }
+  clearTimeout(timerEl);confElimina=false;$('elimina').textContent='elimina';
+  if(testi.length===1){testi[0]={titolo:'Senza titolo',items:[],mappa:{}};cambiaTesto(0)}
+  else{testi.splice(attivo,1);cambiaTesto(Math.max(0,attivo-1))}
+  avviso('Testo eliminato.');
+});
+let confSvuota=false,timerSv=null;
+$('svuota').addEventListener('click',()=>{
+  if(!T().items.length)return;
+  if(!confSvuota){
+    confSvuota=true;$('svuota').textContent='confermi?';
+    clearTimeout(timerSv);timerSv=setTimeout(()=>{confSvuota=false;$('svuota').textContent='svuota'},4000);
+    return;
+  }
+  clearTimeout(timerSv);confSvuota=false;$('svuota').textContent='svuota';
+  T().items=[];salvaTesti();disegna();rifiltra();avviso('Testo svuotato.');
+});
+
+/* esportazione */
+function testoCompleto(){
+  const t=T(),par=[[]];
+  t.items.forEach(x=>{if(x.k==='p')par.push([]);else par[par.length-1].push(x.f)});
+  const corpo=par.filter(p=>p.length).map(p=>p.join(' ')).join('\n\n');
+  const fonti=t.items.filter(x=>x.k!=='p').map(x=>x.f+' < '+(x.k==='a'?'(tua)':x.fonte)).join('\n');
+  return (t.titolo?t.titolo+'\n\n':'')+corpo+'\n\n\n---\nFonti\n'+fonti;
+}
+$('esporta').addEventListener('click',()=>{
+  if(!T().items.some(x=>x.k!=='p')){avviso('Non c\u2019è ancora niente da esportare.');return}
+  const testo=testoCompleto();
+  $('campo').value=testo;$('cassetto').style.display='block';
+  try{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([testo],{type:'text/plain'}));
+    a.download=((T().titolo||'testo').replace(/[^A-Za-zÀ-ÿ0-9 _-]/g,'').trim()||'testo')+'.txt';
+    a.click();
+    avviso('Se il file non è stato scaricato, copia il testo qui sotto.');
+  }catch(err){avviso('Download bloccato dal browser: copia il testo qui sotto.')}
+});
+$('copia').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('campo').value)}
+  catch(e){$('campo').select();document.execCommand('copy')}
+  avviso('Copiato.');
+});
+$('chiudi').addEventListener('click',()=>{$('cassetto').style.display='none';avviso('')});
+
+/* ================= avvio ================= */
+applicaOpzioni(Store.leggi('opzioni',DEF));
+disegnaPreset();
+$('titolo').value=T().titolo||'';
+disegnaSel();disegna();infoMappa();rifiltra();
+</script>
+</body>
+</html>
